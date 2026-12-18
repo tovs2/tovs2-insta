@@ -63,7 +63,22 @@ def main():
         if DRY:
             continue
         if vids:
-            cid = call("POST", f"{ig}/media", media_type="REELS", video_url=raw(vids[0]), caption=caption, share_to_feed="true")["id"]
+            extra = {"cover_url": raw(post / "cover.jpg")} if (post / "cover.jpg").exists() else {}
+            cid = None
+            try:  # 영상 파일을 직접 올리기(재개 가능 업로드)
+                r = call("POST", f"{ig}/media", media_type="REELS", upload_type="resumable", caption=caption, share_to_feed="true", **extra)
+                data = vids[0].read_bytes()
+                req = urllib.request.Request(r["uri"], data=data, method="POST", headers={
+                    "Authorization": f"OAuth {TOKEN}", "offset": "0", "file_size": str(len(data))})
+                with urllib.request.urlopen(req, timeout=300) as resp:
+                    print("영상 업로드:", resp.read().decode()[:200])
+                cid = r["id"]
+            except SystemExit as e:
+                print("직접 업로드 실패, 주소 방식으로 재시도:", e)
+            except Exception as e:
+                print("직접 업로드 실패, 주소 방식으로 재시도:", repr(e)[:300])
+            if not cid:
+                cid = call("POST", f"{ig}/media", media_type="REELS", video_url=raw(vids[0]), caption=caption, share_to_feed="true", **extra)["id"]
             wait_ready(cid)
         elif len(imgs) == 1:
             cid = call("POST", f"{ig}/media", image_url=raw(imgs[0]), caption=caption)["id"]
