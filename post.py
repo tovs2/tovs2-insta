@@ -1,0 +1,75 @@
+"""매일 0시(KST)에 queue/YYYY-MM-DD/ 폴더의 게시물을 인스타에 올린다.
+폴더 안: 사진(.jpg 여러 장이면 카드 묶음, 파일 이름 순서) 또는 영상(.mp4 1개 = 릴스) + caption.txt
+"""
+import os, sys, time, json, datetime, pathlib, urllib.parse, urllib.request
+
+TOKEN = os.environ["IG_TOKEN"].strip()
+# 인스타 로그인 토큰(IGAA…)은 graph.instagram.com, 페이스북(통합) 로그인 토큰은 graph.facebook.com
+HOST = "graph.instagram.com" if TOKEN.startswith("IG") else "graph.facebook.com"
+API = f"https://{HOST}/" + os.environ.get("IG_API_VERSION", "v23.0")
+IG_ID = os.environ.get("IG_USER_ID", "17841453072411445")  # @tov_s2
+REPO = os.environ["GITHUB_REPOSITORY"]          # 예: tovs2/tovs2-insta
+BRANCH = os.environ.get("BRANCH", "main")
+DRY = os.environ.get("DRY_RUN") == "1"
+
+def call(method, path, **params):
+    params["access_token"] = TOKEN
+    data = urllib.parse.urlencode(params).encode()
+    url = f"{API}/{path}"
+    if method == "GET":
+        req = urllib.request.Request(url + "?" + data.decode())
+    else:
+        req = urllib.request.Request(url, data=data, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"API 오류 {e.code}: {e.read().decode()}")
+
+def wait_ready(cid, tries=30):
+    for _ in range(tries):
+        s = call("GET", cid, fields="status_code")["status_code"]
+        if s == "FINISHED":
+            return
+        if s in ("ERROR", "EXPIRED"):
+            sys.exit(f"컨테이너 실패: {s}")
+        time.sleep(20)
+    sys.exit("영상 처리 시간 초과")
+
+def raw(p):
+    return f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/" + urllib.parse.quote(p.as_posix())
+
+def main():
+    day = os.environ.get("POST_DATE") or (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date().isoformat()
+    folder = pathlib.Path("queue") / day
+    if not folder.is_dir():
+        print(f"{day}: 올릴 게시물 없음"); return
+    ig = IG_ID
+    for post in sorted([folder] + [p for p in folder.iterdir() if p.is_dir()]):
+        files = sorted(post.iterdir())
+        caption = (post / "caption.txt").read_text(encoding="utf-8") if (post / "caption.txt").exists() else ""
+        imgs = [f for f in files if f.suffix.lower() in (".jpg", ".jpeg")]
+        vids = [f for f in files if f.suffix.lower() == ".mp4"]
+        if not imgs and not vids:
+            continue
+        print(f"게시 준비: {post} 사진 {len(imgs)} 영상 {len(vids)}")
+        if DRY:
+            continue
+        if vids:
+            cid = call("POST", f"{ig}/media", media_type="REELS", video_url=raw(vids[0]), caption=caption, share_to_feed="true")["id"]
+            wait_ready(cid)
+        elif len(imgs) == 1:
+            cid = call("POST", f"{ig}/media", image_url=raw(imgs[0]), caption=caption)["id"]
+            wait_ready(cid)
+        else:
+            kids = []
+            for f in imgs[:10]:
+                k = call("POST", f"{ig}/media", image_url=raw(f), is_carousel_item="true")["id"]
+                wait_ready(k); kids.append(k)
+            cid = call("POST", f"{ig}/media", media_type="CAROUSEL", children=",".join(kids), caption=caption)["id"]
+            wait_ready(cid)
+        res = call("POST", f"{ig}/media_publish", creation_id=cid)
+        print(f"게시 완료: {res}")
+
+if __name__ == "__main__":
+    main()
