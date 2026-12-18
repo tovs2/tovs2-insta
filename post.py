@@ -39,7 +39,14 @@ def wait_ready(cid, tries=30):
 def raw(p):
     return f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/" + urllib.parse.quote(p.as_posix())
 
+def check():
+    info = call("GET", IG_ID, fields="username,media_count")
+    lim = call("GET", f"{IG_ID}/content_publishing_limit", fields="quota_usage,config")
+    print("연결 확인:", info.get("username"), "게시물", info.get("media_count"), "| 오늘 사용량", lim)
+
 def main():
+    if os.environ.get("CHECK") == "1":
+        check(); return
     day = os.environ.get("POST_DATE") or (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date().isoformat()
     folder = pathlib.Path("queue") / day
     if not folder.is_dir():

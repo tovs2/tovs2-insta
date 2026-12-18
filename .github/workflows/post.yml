@@ -6,6 +6,7 @@ on:
     inputs:
       post_date: {description: "올릴 날짜(YYYY-MM-DD), 비우면 오늘", required: false}
       dry_run: {description: "1이면 확인만", required: false, default: "0"}
+      check: {description: "1이면 연결만 확인(게시 안 함)", required: false, default: "0"}
 jobs:
   post:
     runs-on: ubuntu-latest
@@ -16,3 +17,4 @@ jobs:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           POST_DATE: ${{ inputs.post_date }}
           DRY_RUN: ${{ inputs.dry_run }}
+          CHECK: ${{ inputs.check }}
