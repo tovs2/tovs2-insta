@@ -48,7 +48,7 @@ def main():
     if os.environ.get("CHECK") == "1":
         check(); return
     day = os.environ.get("POST_DATE") or (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date().isoformat()
-    folder = pathlib.Path("queue") / day
+    folder = pathlib.Path(os.environ.get("QUEUE") or "queue") / day
     if not folder.is_dir():
         print(f"{day}: 올릴 게시물 없음"); return
     ig = IG_ID

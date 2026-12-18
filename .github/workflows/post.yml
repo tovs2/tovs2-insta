@@ -1,12 +1,14 @@
 name: 인스타 0시 게시
 on:
   schedule:
-    - cron: "0 15 * * *"   # UTC 15:00 = 한국 0시
+    - cron: "0 15 * * *"   # UTC 15:00 = 한국 0시 → queue/
+    - cron: "10 1 * * *"   # UTC 01:10 = 한국 오전 10시 10분 → queue-1010/
   workflow_dispatch:
     inputs:
       post_date: {description: "올릴 날짜(YYYY-MM-DD), 비우면 오늘", required: false}
       dry_run: {description: "1이면 확인만", required: false, default: "0"}
       check: {description: "1이면 연결만 확인(게시 안 함)", required: false, default: "0"}
+      queue: {description: "대기함 폴더(queue 또는 queue-1010)", required: false, default: "queue"}
 jobs:
   post:
     runs-on: ubuntu-latest
@@ -18,3 +20,4 @@ jobs:
           POST_DATE: ${{ inputs.post_date }}
           DRY_RUN: ${{ inputs.dry_run }}
           CHECK: ${{ inputs.check }}
+          QUEUE: ${{ github.event.schedule == '10 1 * * *' && 'queue-1010' || inputs.queue }}
