@@ -52,6 +52,7 @@ def main():
     if not folder.is_dir():
         print(f"{day}: 올릴 게시물 없음"); return
     ig = IG_ID
+    recent = [m.get("caption", "")[:40] for m in call("GET", f"{ig}/media", fields="caption", limit="15").get("data", [])]
     for post in sorted([folder] + [p for p in folder.iterdir() if p.is_dir()]):
         files = sorted(post.iterdir())
         caption = (post / "caption.txt").read_text(encoding="utf-8") if (post / "caption.txt").exists() else ""
@@ -62,6 +63,8 @@ def main():
         print(f"게시 준비: {post} 사진 {len(imgs)} 영상 {len(vids)}")
         if DRY:
             continue
+        if caption and caption[:40] in recent:
+            print("이미 올라간 게시물이라 건너뜀"); continue
         if vids:
             extra = {"cover_url": raw(post / "cover.jpg")} if (post / "cover.jpg").exists() else {}
             cid = None
