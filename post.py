@@ -43,6 +43,12 @@ def check():
     info = call("GET", IG_ID, fields="username,media_count")
     lim = call("GET", f"{IG_ID}/content_publishing_limit", fields="quota_usage,config")
     print("연결 확인:", info.get("username"), "게시물", info.get("media_count"), "| 오늘 사용량", lim)
+    for m in call("GET", f"{IG_ID}/media", fields="id,timestamp,media_type,permalink,caption", limit="6").get("data", []):
+        print("최근:", m.get("id"), m.get("timestamp"), m.get("media_type"), m.get("permalink"), (m.get("caption") or "")[:30].replace("\n", " "))
+    try:
+        print("상세:", call("GET", "18117727511175714", fields="id,timestamp,permalink,media_type,is_shared_to_feed,media_product_type"))
+    except SystemExit as e:
+        print("상세 조회 실패:", e)
 
 def main():
     if os.environ.get("CHECK") == "1":
