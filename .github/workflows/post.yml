@@ -6,12 +6,18 @@ on:
     - cron: "13 15 * * *"
     - cron: "27 15 * * *"
     - cron: "44 15 * * *"
+    # 아침 8시(KST) 대기함 queue-0800/ : UTC 23시대(전날)에 여러 번 시도
+    - cron: "1 23 * * *"
+    - cron: "14 23 * * *"
+    - cron: "28 23 * * *"
+    - cron: "43 23 * * *"
   workflow_dispatch:
     inputs:
       post_date: {description: "올릴 날짜(YYYY-MM-DD), 비우면 오늘", required: false}
       dry_run: {description: "1이면 확인만", required: false, default: "0"}
       check: {description: "1이면 연결만 확인(게시 안 함)", required: false, default: "0"}
-      queue: {description: "대기함 폴더(queue 또는 queue-1010)", required: false, default: "queue"}
+      queue: {description: "대기함 폴더(queue=0시, queue-0800=아침 8시)", required: false, default: "queue"}
+      reel_test: {description: "릴스 확인용 폴더(게시 안 함)", required: false, default: ""}
 jobs:
   post:
     runs-on: ubuntu-latest
@@ -23,4 +29,5 @@ jobs:
           POST_DATE: ${{ inputs.post_date }}
           DRY_RUN: ${{ inputs.dry_run }}
           CHECK: ${{ inputs.check }}
-          QUEUE: ${{ inputs.queue || 'queue' }}
+          QUEUE: ${{ (github.event_name == 'schedule' && endsWith(github.event.schedule, ' 23 * * *')) && 'queue-0800' || inputs.queue || 'queue' }}
+          REEL_TEST: ${{ inputs.reel_test }}

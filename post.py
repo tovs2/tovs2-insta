@@ -1,4 +1,4 @@
-"""매일 0시(KST)에 queue/YYYY-MM-DD/ 폴더의 게시물을 인스타에 올린다.
+"""매일 0시(KST)에 queue/, 아침 8시에 queue-0800/ 의 YYYY-MM-DD/ 폴더의 게시물을 인스타에 올린다.
 폴더 안: 사진(.jpg 여러 장이면 카드 묶음, 파일 이름 순서) 또는 영상(.mp4 1개 = 릴스) + caption.txt
 """
 import os, sys, time, json, datetime, pathlib, urllib.parse, urllib.request
@@ -28,11 +28,12 @@ def call(method, path, **params):
 
 def wait_ready(cid, tries=30):
     for _ in range(tries):
-        s = call("GET", cid, fields="status_code")["status_code"]
+        st = call("GET", cid, fields="status_code,status")
+        s = st.get("status_code")
         if s == "FINISHED":
             return
         if s in ("ERROR", "EXPIRED"):
-            sys.exit(f"컨테이너 실패: {s}")
+            sys.exit(f"컨테이너 실패: {st}")
         time.sleep(20)
     sys.exit("영상 처리 시간 초과")
 
@@ -50,9 +51,35 @@ def check():
     except SystemExit as e:
         print("상세 조회 실패:", e)
 
+def make_reel(ig, post, vid, caption):
+    """릴스 컨테이너를 만들고 처리 완료까지 기다린 뒤 id를 돌려준다(게시는 안 함)."""
+    extra = {"cover_url": raw(post / "cover.jpg")} if (post / "cover.jpg").exists() else {}
+    cid = None
+    try:  # 영상 파일을 직접 올리기(재개 가능 업로드)
+        r = call("POST", f"{ig}/media", media_type="REELS", upload_type="resumable", caption=caption, share_to_feed="true", **extra)
+        data = vid.read_bytes()
+        req = urllib.request.Request(r["uri"], data=data, method="POST", headers={
+            "Authorization": f"OAuth {TOKEN}", "offset": "0", "file_size": str(len(data))})
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            print("영상 업로드:", resp.read().decode()[:200])
+        cid = r["id"]
+    except SystemExit as e:
+        print("직접 업로드 실패, 주소 방식으로 재시도:", e)
+    except Exception as e:
+        print("직접 업로드 실패, 주소 방식으로 재시도:", repr(e)[:300])
+    if not cid:
+        cid = call("POST", f"{ig}/media", media_type="REELS", video_url=raw(vid), caption=caption, share_to_feed="true", **extra)["id"]
+    wait_ready(cid)
+    return cid
+
 def main():
     if os.environ.get("CHECK") == "1":
         check(); return
+    if os.environ.get("REEL_TEST"):  # 게시하지 않고 릴스가 받아들여지는지만 확인
+        post = pathlib.Path(os.environ["REEL_TEST"])
+        vid = sorted(post.glob("*.mp4"))[0]
+        cid = make_reel(IG_ID, post, vid, "테스트(게시 안 함)")
+        print("릴스 확인 성공(게시 안 함):", call("GET", cid, fields="id,status_code,status")); return
     day = os.environ.get("POST_DATE") or (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date().isoformat()
     folder = pathlib.Path(os.environ.get("QUEUE") or "queue") / day
     if not folder.is_dir():
@@ -72,23 +99,7 @@ def main():
         if caption and caption[:40] in recent:
             print("이미 올라간 게시물이라 건너뜀"); continue
         if vids:
-            extra = {"cover_url": raw(post / "cover.jpg")} if (post / "cover.jpg").exists() else {}
-            cid = None
-            try:  # 영상 파일을 직접 올리기(재개 가능 업로드)
-                r = call("POST", f"{ig}/media", media_type="REELS", upload_type="resumable", caption=caption, share_to_feed="true", **extra)
-                data = vids[0].read_bytes()
-                req = urllib.request.Request(r["uri"], data=data, method="POST", headers={
-                    "Authorization": f"OAuth {TOKEN}", "offset": "0", "file_size": str(len(data))})
-                with urllib.request.urlopen(req, timeout=300) as resp:
-                    print("영상 업로드:", resp.read().decode()[:200])
-                cid = r["id"]
-            except SystemExit as e:
-                print("직접 업로드 실패, 주소 방식으로 재시도:", e)
-            except Exception as e:
-                print("직접 업로드 실패, 주소 방식으로 재시도:", repr(e)[:300])
-            if not cid:
-                cid = call("POST", f"{ig}/media", media_type="REELS", video_url=raw(vids[0]), caption=caption, share_to_feed="true", **extra)["id"]
-            wait_ready(cid)
+            cid = make_reel(ig, post, vids[0], caption)
         elif len(imgs) == 1:
             cid = call("POST", f"{ig}/media", image_url=raw(imgs[0]), caption=caption)["id"]
             wait_ready(cid)
