@@ -95,6 +95,8 @@ def call_soft(method, path, **params):
         return {"error": str(e)[:300]}
 
 def main():
+    if pathlib.Path("PAUSE").exists() and os.environ.get("CHECK") != "1" and os.environ.get("INSIGHTS") != "1":
+        print("일시 정지 중(PAUSE 파일): 게시 안 함"); return
     if os.environ.get("CHECK") == "1":
         check(); return
     if os.environ.get("INSIGHTS") == "1":
