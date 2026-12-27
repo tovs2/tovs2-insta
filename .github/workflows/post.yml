@@ -11,17 +11,12 @@ on:
     - cron: "14 23 * * *"
     - cron: "28 23 * * *"
     - cron: "43 23 * * *"
-    # 저녁 8시(KST) 대기함 queue-2000/ : UTC 11시대에 여러 번 시도
-    - cron: "1 11 * * *"
-    - cron: "14 11 * * *"
-    - cron: "28 11 * * *"
-    - cron: "43 11 * * *"
   workflow_dispatch:
     inputs:
       post_date: {description: "올릴 날짜(YYYY-MM-DD), 비우면 오늘", required: false}
       dry_run: {description: "1이면 확인만", required: false, default: "0"}
       check: {description: "1이면 연결만 확인(게시 안 함)", required: false, default: "0"}
-      queue: {description: "대기함 폴더(queue=0시, queue-0800=아침 8시, queue-2000=저녁 8시)", required: false, default: "queue"}
+      queue: {description: "대기함 폴더(queue=0시, queue-0800=아침 8시)", required: false, default: "queue"}
       reel_test: {description: "릴스 확인용 폴더(게시 안 함)", required: false, default: ""}
 jobs:
   post:
@@ -34,5 +29,5 @@ jobs:
           POST_DATE: ${{ inputs.post_date }}
           DRY_RUN: ${{ inputs.dry_run }}
           CHECK: ${{ inputs.check }}
-          QUEUE: ${{ (github.event_name == 'schedule' && endsWith(github.event.schedule, ' 23 * * *')) && 'queue-0800' || (github.event_name == 'schedule' && endsWith(github.event.schedule, ' 11 * * *')) && 'queue-2000' || inputs.queue || 'queue' }}
+          QUEUE: ${{ (github.event_name == 'schedule' && endsWith(github.event.schedule, ' 23 * * *')) && 'queue-0800' || inputs.queue || 'queue' }}
           REEL_TEST: ${{ inputs.reel_test }}
