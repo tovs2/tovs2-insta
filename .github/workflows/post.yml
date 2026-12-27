@@ -17,6 +17,7 @@ on:
       dry_run: {description: "1이면 확인만", required: false, default: "0"}
       check: {description: "1이면 연결만 확인(게시 안 함)", required: false, default: "0"}
       queue: {description: "대기함 폴더(queue=0시, queue-0800=아침 8시)", required: false, default: "queue"}
+      insights: {description: "1이면 릴스 인사이트만 읽기(게시 안 함)", required: false, default: "0"}
       reel_test: {description: "릴스 확인용 폴더(게시 안 함)", required: false, default: ""}
 jobs:
   post:
@@ -31,3 +32,4 @@ jobs:
           CHECK: ${{ inputs.check }}
           QUEUE: ${{ (github.event_name == 'schedule' && endsWith(github.event.schedule, ' 23 * * *')) && 'queue-0800' || inputs.queue || 'queue' }}
           REEL_TEST: ${{ inputs.reel_test }}
+          INSIGHTS: ${{ inputs.insights }}

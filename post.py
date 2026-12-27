@@ -72,9 +72,33 @@ def make_reel(ig, post, vid, caption):
     wait_ready(cid)
     return cid
 
+def insights():
+    """최근 릴스의 인사이트를 읽기만 한다(게시 안 함)."""
+    ms = call("GET", f"{IG_ID}/media", fields="id,timestamp,media_product_type,permalink,caption,like_count,comments_count", limit="25").get("data", [])
+    metrics = "views,reach,likes,comments,saved,shares,total_interactions,ig_reels_avg_watch_time,ig_reels_video_view_total_time"
+    for m in ms:
+        if m.get("media_product_type") != "REELS":
+            continue
+        head = f"{m['timestamp'][:16]} {(m.get('caption') or '')[:24].replace(chr(10), ' ')}"
+        try:
+            r = call_soft("GET", f"{m['id']}/insights", metric=metrics)
+            vals = {d["name"]: d["values"][0]["value"] for d in r.get("data", [])}
+        except Exception as e:
+            vals = {"오류": str(e)[:200]}
+        fb = call_soft("GET", f"{m['id']}/insights", metric="reach,views", breakdown="follow_type")
+        print("인사이트:", head, "|", json.dumps(vals, ensure_ascii=False), "| 팔로워구분:", json.dumps(fb, ensure_ascii=False)[:400])
+
+def call_soft(method, path, **params):
+    try:
+        return call(method, path, **params)
+    except SystemExit as e:
+        return {"error": str(e)[:300]}
+
 def main():
     if os.environ.get("CHECK") == "1":
         check(); return
+    if os.environ.get("INSIGHTS") == "1":
+        insights(); return
     if os.environ.get("REEL_TEST"):  # 게시하지 않고 릴스가 받아들여지는지만 확인
         post = pathlib.Path(os.environ["REEL_TEST"])
         vid = sorted(post.glob("*.mp4"))[0]
