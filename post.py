@@ -86,7 +86,7 @@ def insights():
         except Exception as e:
             vals = {"오류": str(e)[:200]}
         fb = call_soft("GET", f"{m['id']}/insights", metric="reach,views", breakdown="follow_type")
-        print("인사이트:", head, "|", json.dumps(vals, ensure_ascii=False), "| 팔로워구분:", json.dumps(fb, ensure_ascii=False)[:400])
+        print("인사이트:", head, "| 좋아요", m.get("like_count"), "댓글", m.get("comments_count"), "|", json.dumps(vals, ensure_ascii=False), "| 팔로워구분:", json.dumps(fb, ensure_ascii=False)[:400])
 
 def call_soft(method, path, **params):
     try:
