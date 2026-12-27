@@ -1,4 +1,4 @@
-"""매일 0시(KST)에 queue/, 아침 8시에 queue-0800/, 저녁 8시에 queue-2000/ 의 YYYY-MM-DD/ 폴더의 게시물을 인스타에 올린다.
+"""매일 0시(KST)에 queue/, 아침 8시에 queue-0800/ 의 YYYY-MM-DD/ 폴더의 게시물을 인스타에 올린다.
 폴더 안: 사진(.jpg 여러 장이면 카드 묶음, 파일 이름 순서) 또는 영상(.mp4 1개 = 릴스) + caption.txt
 """
 import os, sys, time, json, datetime, pathlib, urllib.parse, urllib.request
