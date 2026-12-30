@@ -11,14 +11,23 @@ on:
     - cron: "14 23 * * *"
     - cron: "28 23 * * *"
     - cron: "43 23 * * *"
+    # 저녁 8시(KST) 대기함 queue-2000/ : UTC 11시대에 여러 번 시도
+    - cron: "2 11 * * *"
+    - cron: "16 11 * * *"
+    - cron: "29 11 * * *"
+    - cron: "43 11 * * *"
   workflow_dispatch:
     inputs:
       post_date: {description: "올릴 날짜(YYYY-MM-DD), 비우면 오늘", required: false}
       dry_run: {description: "1이면 확인만", required: false, default: "0"}
       check: {description: "1이면 연결만 확인(게시 안 함)", required: false, default: "0"}
-      queue: {description: "대기함 폴더(queue=0시, queue-0800=아침 8시)", required: false, default: "queue"}
+      queue: {description: "대기함 폴더(queue=0시, queue-0800=아침 8시, queue-2000=저녁 8시)", required: false, default: "queue"}
       insights: {description: "1이면 릴스 인사이트만 읽기(게시 안 함)", required: false, default: "0"}
       reel_test: {description: "릴스 확인용 폴더(게시 안 함)", required: false, default: ""}
+# 예약 실행이 늦어져 겹쳐도 같은 게시물이 두 번 올라가지 않게 하나씩 실행
+concurrency:
+  group: ${{ github.event_name == 'schedule' && 'post-schedule' || github.run_id }}
+  cancel-in-progress: false
 jobs:
   post:
     runs-on: ubuntu-latest
@@ -30,6 +39,6 @@ jobs:
           POST_DATE: ${{ inputs.post_date }}
           DRY_RUN: ${{ inputs.dry_run }}
           CHECK: ${{ inputs.check }}
-          QUEUE: ${{ (github.event_name == 'schedule' && endsWith(github.event.schedule, ' 23 * * *')) && 'queue-0800' || inputs.queue || 'queue' }}
+          QUEUE: ${{ (github.event_name == 'schedule' && endsWith(github.event.schedule, ' 23 * * *')) && 'queue-0800' || (github.event_name == 'schedule' && endsWith(github.event.schedule, ' 11 * * *')) && 'queue-2000' || inputs.queue || 'queue' }}
           REEL_TEST: ${{ inputs.reel_test }}
           INSIGHTS: ${{ inputs.insights }}
